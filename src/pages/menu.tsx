@@ -24,7 +24,7 @@ export function Menu() {
         <nav>
         <ul className="nav-list">
             <li> <Link to="/computer"> computer </Link> </li>
-            <li> <Link to="/player-match"> player match </Link> </li>
+            <li> <Link to="/player-match"> find match </Link> </li>
             <li> <button className="text-red-600" onClick={logout}> logout </button> </li>
         </ul>       
         </nav>

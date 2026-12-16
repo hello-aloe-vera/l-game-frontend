@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import { useState, useEffect, useRef } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import cookieParser from '../cookieParser'
@@ -27,6 +27,8 @@ type ServerMessage =
     | { msg_type: 'game-start'; msg_content: { first: Player } }
     | { msg_type: 'game-sync'; msg_content: { player_turn: Player; phase: Phase; board_changes: Partial<Board> } }
     | { msg_type: 'game-waiting' }
+    | { msg_type: 'room-not-found' }
+    | { msg_type: 'room-closed' }
     | { msg_type: 'chat'; sender: string; msg_content: string }
     | { msg_type: 'game-log'; sender: string; msg_content: { squares: Square[] } }
     | { msg_type: MoveType; msg_content: { square: Square; piece: Piece } };
@@ -36,6 +38,9 @@ type ChatMessage = Extract<ServerMessage, { msg_type: 'chat' }>;
 type MoveMessage = Extract<ServerMessage, { msg_type: MoveType }>;
 
 export function PlayerMatch() {
+    const { code } = useParams();                       // room code from the url
+    // rooms only exist once matchmaking creates them, and are closed when both players leave
+    const [roomStatus, setRoomStatus] = useState<"open" | "not-found" | "closed">("open");
     const connection = useRef<WebSocket | null>(null);  // socket
     const navigate = useNavigate();                     // send them back to log-in
     const [chatHistory, setChatHistory] = useState<ChatEntry[]>([]); // [{sender, text, whisper}] received from the server, plus local whispers
@@ -96,7 +101,8 @@ export function PlayerMatch() {
         console.log("start");
 
         // Socket object
-        const socket = new WebSocket(`${process.env.REACT_APP_WS_URL}?user=${user}`); // url must be the same as app, but with ws protocol instead of http
+        setRoomStatus("open");
+        const socket = new WebSocket(`${process.env.REACT_APP_WS_URL}?user=${user}&room=${encodeURIComponent(code ?? "")}`); // url must be the same as app, but with ws protocol instead of http
 
         // Socket listen for connection opened
         socket.addEventListener("open", () => {
@@ -136,6 +142,11 @@ export function PlayerMatch() {
                 setGameState(prevState => ({...prevState, started: true, player_turn, phase}));
             } else if (parsed_message.msg_type == "game-waiting") {
                 setGameState(prevState => ({...prevState, started: false}));
+            } else if (parsed_message.msg_type == "room-not-found") {
+                setRoomStatus("not-found");
+            } else if (parsed_message.msg_type == "room-closed") {
+                setRoomStatus("closed");
+                setGameState(prevState => ({...prevState, started: false}));
             } else if (parsed_message.msg_type == "chat") {
                 printMsg(parsed_message);
             } else if (parsed_message.msg_type == "game-log") {
@@ -154,7 +165,7 @@ export function PlayerMatch() {
         // handler for page exit, close socket
         return () => socket.close();
 
-    }, [connection])
+    }, [connection, code])
 
     // ---------------------------------------------------------------------------------------------------------------------
     //                                                    CHAT
@@ -314,11 +325,22 @@ export function PlayerMatch() {
     //                                                  RENDERING
     // ---------------------------------------------------------------------------------------------------------------------
 
+    if (roomStatus === "not-found") {
+        return (
+            <div className="flex flex-col gap-3">
+                <h1>Game not found</h1>
+                <p className="text-slate-500">There is no game with the code "{code}". It may have ended, or the code is wrong.</p>
+                <p><Link to="/menu">Back to menu</Link></p>
+            </div>
+        );
+    }
+
     return (
         <div className="wide flex flex-col gap-6 md:flex-row md:items-start">
         <div className="flex flex-1 flex-col gap-3">
-            <h1>Player Match</h1>
-            {(!gameState.started && gameState.phase !== "game-end") && <p className="text-slate-500">Waiting for another player to join...</p>}
+            <h1>Player Match <span className="text-slate-500 text-base font-normal">game code: {code}</span></h1>
+            {(roomStatus === "closed") && <p className="text-slate-500">This game is over: both players have left. <Link to="/menu">Back to menu</Link></p>}
+            {(roomStatus === "open" && !gameState.started && gameState.phase !== "game-end") && <p className="text-slate-500">Waiting for the other player to join...</p>}
             {(gameState.phase === "game-end") && <p>
                 <span className="font-semibold" style={{color: PLAYER_COLOURS[gameState.player_turn]}}>
                     {gameState[gameState.player_turn]}

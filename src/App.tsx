@@ -7,6 +7,7 @@ import { LogIn } from './pages/logIn';
 import { Menu } from './pages/menu';
 import { PlayerMatch } from './pages/playerMatch';
 import { ProfilePage } from './pages/profilePage';
+import { Queue } from './pages/queue';
 import { SignUp } from './pages/signUp';
 
 function App() {
@@ -21,7 +22,8 @@ function App() {
       <Route path="/log-in" element={<LogIn />} />
       <Route path="/menu" element={<Menu />} />
       <Route path="/computer" element={<Computer />} />
-      <Route path="/player-match" element={<PlayerMatch />} />
+      <Route path="/player-match" element={<Queue />} />
+      <Route path="/player-match/:code" element={<PlayerMatch />} />
       <Route path="/profile-page" element={<ProfilePage />} />
     </Routes>
     </main>
